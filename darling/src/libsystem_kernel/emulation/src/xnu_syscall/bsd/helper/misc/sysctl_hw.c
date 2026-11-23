@@ -24,6 +24,7 @@
 
 extern kern_return_t mach_port_deallocate(ipc_space_t task, mach_port_name_t name);
 extern kern_return_t host_info(mach_port_name_t host, int itype, void* hinfo, mach_msg_type_number_t* count);
+extern void* memcpy(void* dst, const void* src, __SIZE_TYPE__ len);
 
 /* Darling specific */
 enum {

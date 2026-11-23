@@ -291,6 +291,17 @@ static long sys_fcntl_common(int fd, int cmd, long arg, bool cancelable)
 		case F_SETFL:
 			arg = oflags_bsd_to_linux(arg);
 			break;
+		case F_NOCACHE: {
+			/* Both interfaces express advisory cache policy, not a durability
+			 * guarantee. Keep reads unaligned and descriptor flags unchanged. */
+			int advice = arg ? 5 /* POSIX_FADV_NOREUSE */ : 0 /* POSIX_FADV_NORMAL */;
+#if defined(__i386__)
+			ret = LINUX_SYSCALL(__NR_fadvise64_64, fd, 0, 0, 0, 0, advice);
+#else
+			ret = LINUX_SYSCALL(__NR_fadvise64, fd, 0, 0, advice);
+#endif
+			return ret < 0 ? errno_linux_to_bsd(ret) : ret;
+		}
 		case F_DUPFD:
 		case F_DUPFD_CLOEXEC:
 			// fcntl(2): EINVAL for a minimum beyond the descriptor limit
@@ -323,20 +334,6 @@ static long sys_fcntl_common(int fd, int cmd, long arg, bool cancelable)
 				ret = errno_linux_to_bsd(ret);
 			return 0;
 		};
-		case F_NOCACHE:
-		{
-			// Only a caching hint; Linux has no per-descriptor equivalent
-			// (O_DIRECT has alignment requirements that F_NOCACHE does
-			// not), so accept it on any valid descriptor.
-#ifdef __NR_fcntl64
-			ret = LINUX_SYSCALL(__NR_fcntl64, fd, LINUX_F_GETFD, 0);
-#else
-			ret = LINUX_SYSCALL(__NR_fcntl, fd, LINUX_F_GETFD, 0);
-#endif
-			if (ret < 0)
-				return errno_linux_to_bsd(ret);
-			return 0;
-		}
 		case F_GETPROTECTIONCLASS:
 		case F_SETPROTECTIONCLASS:
 			return protection_class(fd, cmd, (int) arg);

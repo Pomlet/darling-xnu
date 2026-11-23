@@ -175,6 +175,7 @@ void wqueue_entry_point_asm_jump(void* self, int thread_port, void* stackaddr,
 	// registers being call-clobbered. I recommend reading the following doc for more details:
 	// https://gcc.gnu.org/onlinedocs/gcc/Local-Register-Variables.html
 #if __x86_64__
+	register bsdwqthread_entry_t entry_point asm("r11") = wqueue_entry_point;
 	register void* arg1 asm("rdi") = self;
 	register int   arg2 asm("esi") = thread_port;
 	register void* arg3 asm("rdx") = stackaddr;
@@ -199,19 +200,17 @@ void wqueue_entry_point_asm_jump(void* self, int thread_port, void* stackaddr,
 
 #if __x86_64__
 	__asm__ __volatile__ (
-		// `_start_wqthread` does not expect the stack to be aligned (using the
-		// call instruction will add the return address to the stack, causing
-		// it to be aligned).
-		// The kernel enters a workqueue thread on an empty stack, including when reusing one.
-		// self sits right above the usable stack. Without this, every reuse of a thread
-		// keeps the frames of the syscall that parked it, until the stack overflows.
+		// Workqueue self is the stack top. Discard parked frames before reuse;
+		// `_start_wqthread` expects a 16-byte-aligned stack and adds sentinels.
 		"movq %%rdi, %%rsp\n"
+		"andq $-16, %%rsp\n"
 		"xorq %%rbp, %%rbp\n"
 		"jmpq *%[wqueue_entry_point]\n"
 		::
 		// Arguments follow the usual x86_64 calling conventions.
 		"r"(arg1),"r"(arg2),"r"(arg3),"r"(arg4),"r"(arg5),"r"(arg6),
-		[wqueue_entry_point] "r"(wqueue_entry_point)
+		[wqueue_entry_point] "r"(entry_point)
+		: "memory", "cc"
 	);
 #elif __i386__
 	__asm__ __volatile__ (

@@ -11,8 +11,13 @@
 
 extern char* strcpy(char* dst, const char* src);
 
-long sys_renameat(int oldfd, const char* oldpath, int newfd, const char* newpath)
+long sys_renameatx_np(int oldfd, const char* oldpath, int newfd, const char* newpath, unsigned int flags)
 {
+	// Darwin RENAME_EXCL (4) maps to Linux RENAME_NOREPLACE (1).
+	// Other extended modes are not implemented; never fall back to replacement.
+	if (flags != 0 && flags != 4)
+		return -EINVAL;
+
 	int ret;
 	struct vchroot_expand_args vc, vc2;
 
@@ -33,10 +38,18 @@ long sys_renameat(int oldfd, const char* oldpath, int newfd, const char* newpath
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
 
-	ret = LINUX_SYSCALL(__NR_renameat, vc.dfd, vc.path, vc2.dfd, vc2.path);
+	if (flags == 4)
+		ret = LINUX_SYSCALL(__NR_renameat2, vc.dfd, vc.path, vc2.dfd, vc2.path, 1);
+	else
+		ret = LINUX_SYSCALL(__NR_renameat, vc.dfd, vc.path, vc2.dfd, vc2.path);
 
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
 
 	return 0;
+}
+
+long sys_renameat(int oldfd, const char* oldpath, int newfd, const char* newpath)
+{
+	return sys_renameatx_np(oldfd, oldpath, newfd, newpath, 0);
 }

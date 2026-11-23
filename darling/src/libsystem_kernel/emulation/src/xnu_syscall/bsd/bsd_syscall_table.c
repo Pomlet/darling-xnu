@@ -507,6 +507,7 @@ void* __bsd_syscall_table[BSD_SYSCALL_TABLE_SIZE] = {
 	[478] = sys_bsdthread_ctl,
 	[482] = sys_thread_selfusage,
 	[483] = sys_csrctl,
+	[488] = sys_renameatx_np,
 	[500] = sys_getentropy,
 	[515] = sys_ulock_wait,
 	[516] = sys_ulock_wake,
