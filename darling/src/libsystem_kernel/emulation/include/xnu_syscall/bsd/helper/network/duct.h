@@ -56,4 +56,11 @@ int sockaddr_fixup_from_bsd(struct sockaddr_fixup* out, const void* bsd_sockaddr
 // written past it.
 int sockaddr_fixup_from_linux(struct sockaddr_fixup* out, const void* linux_sockaddr, int linux_sockaddr_len, int out_capacity);
 
+/* Returns 1 for a PF_LOCAL datagram socket. XNU appends such a
+ * datagram straight to the receiver's buffer and drops it with ENOBUFS when
+ * that is full (uipc_send() and sbappendaddr()), so the sender never waits;
+ * Linux puts the sender to sleep until the receiver reads. Send paths use
+ * this to send such datagrams with MSG_DONTWAIT and report EAGAIN as ENOBUFS. */
+int socket_is_local_datagram(int fd);
+
 #endif // NETWORK_DUCT_H

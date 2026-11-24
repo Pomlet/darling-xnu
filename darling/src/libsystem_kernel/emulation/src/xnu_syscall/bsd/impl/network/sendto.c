@@ -5,6 +5,7 @@
 
 #include <darling/emulation/common/base.h>
 #include <darling/emulation/conversion/errno.h>
+#include <darling/emulation/conversion/duct_errno.h>
 #include <darling/emulation/conversion/network/duct.h>
 #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
 #include <darling/emulation/xnu_syscall/bsd/helper/network/duct.h>
@@ -32,7 +33,7 @@ long sys_sendto_nocancel(int fd, const void* buffer, unsigned long length,
 static long sys_sendto_common(int fd, const void* buffer, unsigned long length,
 		int flags, const void* sockaddr, int socklen, bool cancelable)
 {
-	int ret, linux_flags;
+	int ret, linux_flags, local_datagram;
 
 	struct sockaddr_fixup* fixed = NULL;
 
@@ -50,6 +51,11 @@ static long sys_sendto_common(int fd, const void* buffer, unsigned long length,
 	if (nosigpipe_get(fd))
 		linux_flags |= LINUX_MSG_NOSIGNAL;
 
+	// a full local receiver drops the datagram, as on XNU.
+	local_datagram = socket_is_local_datagram(fd);
+	if (local_datagram)
+		linux_flags |= LINUX_MSG_DONTWAIT;
+
 #ifdef __NR_socketcall
 	ret = LINUX_SYSCALL_C(cancelable, __NR_socketcall, LINUX_SYS_SENDTO,
 			((long[6]) { fd, buffer, length, linux_flags, fixed, socklen }));
@@ -57,6 +63,9 @@ static long sys_sendto_common(int fd, const void* buffer, unsigned long length,
 	ret = LINUX_SYSCALL_C(cancelable, __NR_sendto, fd, buffer, length,
 			linux_flags, fixed, socklen);
 #endif
+
+	if (local_datagram && ret == -LINUX_EAGAIN)
+		ret = -LINUX_ENOBUFS;
 
 	if (ret < 0)
 		ret = errno_linux_to_bsd(ret);

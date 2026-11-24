@@ -4,6 +4,9 @@
 
 #include <darling/emulation/conversion/network/duct.h>
 #include <darling/emulation/conversion/errno.h>
+#include <darling/emulation/conversion/network/getsockopt.h>
+#include <darling/emulation/common/base.h>
+#include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
 #include <darling/emulation/linux_premigration/vchroot_expand.h>
 #include <darling/emulation/common/bsdthread/per_thread_wd.h>
 
@@ -137,4 +140,26 @@ int sockaddr_fixup_from_linux(struct sockaddr_fixup* out, const void* linux_sock
 
 	out->bsd_length = ret;
 	return ret;
+}
+
+static int socket_option(int fd, int option)
+{
+	int value = 0;
+	int length = sizeof(value);
+	int ret;
+
+#ifdef __NR_socketcall
+	ret = LINUX_SYSCALL(__NR_socketcall, LINUX_SYS_GETSOCKOPT,
+			((long[6]) { fd, LINUX_SOL_SOCKET, option, (long) &value, (long) &length, 0 }));
+#else
+	ret = LINUX_SYSCALL(__NR_getsockopt, fd, LINUX_SOL_SOCKET, option, &value, &length);
+#endif
+
+	return ret < 0 ? -1 : value;
+}
+
+int socket_is_local_datagram(int fd)
+{
+	return socket_option(fd, LINUX_SO_TYPE) == LINUX_SOCK_DGRAM
+		&& socket_option(fd, LINUX_SO_DOMAIN) == LINUX_PF_LOCAL;
 }
