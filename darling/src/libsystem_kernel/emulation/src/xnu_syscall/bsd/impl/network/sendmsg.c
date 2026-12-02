@@ -97,7 +97,7 @@ static long sys_sendmsg_common(int socket, const struct bsd_msghdr* msg, int fla
 	if (nosigpipe_get(socket))
 		linux_flags |= LINUX_MSG_NOSIGNAL;
 
-	// a full local receiver drops the datagram, as on XNU.
+	// A full local receiver drops the datagram, as on XNU.
 	local_datagram = socket_is_local_datagram(socket);
 	if (local_datagram)
 		linux_flags |= LINUX_MSG_DONTWAIT;

@@ -51,7 +51,7 @@ static long sys_sendto_common(int fd, const void* buffer, unsigned long length,
 	if (nosigpipe_get(fd))
 		linux_flags |= LINUX_MSG_NOSIGNAL;
 
-	// a full local receiver drops the datagram, as on XNU.
+	// A full local receiver drops the datagram, as on XNU.
 	local_datagram = socket_is_local_datagram(fd);
 	if (local_datagram)
 		linux_flags |= LINUX_MSG_DONTWAIT;
