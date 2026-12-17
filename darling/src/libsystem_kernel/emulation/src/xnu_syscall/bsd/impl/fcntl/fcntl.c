@@ -328,12 +328,12 @@ static long sys_fcntl_common(int fd, int cmd, long arg, bool cancelable)
 			linux_struct->l_pid = bsd_struct->l_pid;
 			arg = linux_struct;
 		} break;
-		case F_FULLFSYNC: {
+		// fcntl(2): both flush like fsync(2) and add a device flush or an
+		// I/O barrier; Linux fsync gives the stronger of the two guarantees
+		case F_FULLFSYNC:
+		case F_BARRIERFSYNC:
 			ret = LINUX_SYSCALL1(__NR_fsync, fd);
-			if (ret < 0)
-				ret = errno_linux_to_bsd(ret);
-			return 0;
-		};
+			return ret < 0 ? errno_linux_to_bsd(ret) : 0;
 		case F_GETPROTECTIONCLASS:
 		case F_SETPROTECTIONCLASS:
 			return protection_class(fd, cmd, (int) arg);
