@@ -32,6 +32,7 @@ struct guest_root
 	char path[4096];        // host path of the guest's "/", without a trailing slash ("" for a host root)
 	size_t length;
 	char volume[1024];      // host mount point of the root volume
+	char system_volume[1024]; // host mount point of the system root, which holds the guest's /System
 };
 
 static long guest_root_find(struct guest_root* root)
@@ -54,14 +55,33 @@ static long guest_root_find(struct guest_root* root)
 	args.path[root->length] = 0;
 	strcpy(root->path, args.path);
 
-	return mount_table_lookup(args.path[0] ? args.path : "/", root->volume, sizeof(root->volume),
+	ret = mount_table_lookup(args.path[0] ? args.path : "/", root->volume, sizeof(root->volume),
 		fstype, sizeof(fstype), from, sizeof(from));
+	if (ret < 0)
+		return ret;
+
+	args.flags = VCHROOT_FOLLOW;
+	args.dfd = -100;
+	strcpy(args.path, "/System");
+	ret = vchroot_expand(&args);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
+
+	return mount_table_lookup(args.path, root->system_volume, sizeof(root->system_volume),
+		fstype, sizeof(fstype), from, sizeof(from));
+}
+
+// The prefix and the shared system root may be separate host mounts; like the system and data volumes
+// of macOS, both belong to the guest's root file system.
+static int guest_mount_is_root(const struct guest_root* root, const char* mnton)
+{
+	return strcmp(mnton, root->volume) == 0 || strcmp(mnton, root->system_volume) == 0;
 }
 
 // the name the guest gives to a host mount point; `listed` tells whether the guest can name the mount at all
 static void guest_mount_name(const struct guest_root* root, const char* mnton, char* name, size_t name_size, int* listed)
 {
-	if (strcmp(mnton, root->volume) == 0)
+	if (guest_mount_is_root(root, mnton))
 	{
 		strlcpy(name, "/", name_size);
 		*listed = 1;
@@ -108,7 +128,7 @@ static unsigned int guest_mount_flags(const struct guest_root* root, const char*
 {
 	static const char* const network_types[] = { "nfs", "nfs4", "cifs", "smb3", "9p", "ceph", "fuse.sshfs" };
 	unsigned int flags = BSD_MNT_LOCAL;
-	int is_root = strcmp(mnton, root->volume) == 0;
+	int is_root = guest_mount_is_root(root, mnton);
 
 	for (size_t i = 0; i < sizeof(network_types) / sizeof(network_types[0]); i++)
 	{
@@ -159,7 +179,7 @@ long guest_mount_volume_name(const char* host_path, char* name, __SIZE_TYPE__ na
 		}
 	}
 
-	if (mnton[0] == 0 || strcmp(mnton, root.volume) == 0)
+	if (mnton[0] == 0 || guest_mount_is_root(&root, mnton))
 	{
 		strlcpy(name, "Macintosh HD", name_size);
 		return 0;
@@ -264,6 +284,10 @@ static long list_visit(void* context, const char* mnton, const char* fstype, con
 	int is_root = strcmp(mnton, state->root->volume) == 0;
 
 	if (is_root != state->root_pass)
+		return 0;
+
+	// the guest lists its root file system once, as the prefix's volume
+	if (!is_root && guest_mount_is_root(state->root, mnton))
 		return 0;
 
 	guest_mount_name(state->root, mnton, name, sizeof(name), &listed);
