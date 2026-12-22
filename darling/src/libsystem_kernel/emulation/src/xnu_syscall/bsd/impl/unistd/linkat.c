@@ -75,6 +75,9 @@ long sys_linkat(int fd, const char* path, int fdlink, const char* link, int flag
 	ret = vchroot_expand(&vc2);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc2);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	linux_flags = atflags_bsd_to_linux(flag);
 	if (linux_flags == LINUX_AT_INVALID)

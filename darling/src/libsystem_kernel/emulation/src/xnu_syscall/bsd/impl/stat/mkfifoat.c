@@ -30,6 +30,9 @@ long sys_mkfifoat(int fd, const char* path, unsigned int mode)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	ret = LINUX_SYSCALL(__NR_mknodat, vc.dfd, vc.path, mode | LINUX_S_IFIFO, 0);
 

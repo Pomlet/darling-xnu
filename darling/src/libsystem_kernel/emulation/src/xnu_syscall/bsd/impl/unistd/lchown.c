@@ -21,6 +21,9 @@ long sys_lchown(const char* path, int uid, int gid)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 #ifdef __NR_chown32
 	ret = LINUX_SYSCALL(__NR_lchown32, vc.path, uid, gid);

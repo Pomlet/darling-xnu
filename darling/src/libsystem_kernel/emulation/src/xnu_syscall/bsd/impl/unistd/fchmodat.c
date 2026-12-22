@@ -71,6 +71,9 @@ long sys_fchmodat(int fd, const char* path, int mode, int flag)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	linux_flags = atflags_bsd_to_linux(flag);
 	if (linux_flags == LINUX_AT_INVALID)

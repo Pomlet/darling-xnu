@@ -20,6 +20,9 @@ long sys_truncate(const char* path, long long length)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 #ifdef __NR_truncate64
 	ret = LINUX_SYSCALL(__NR_truncate64, vc.path, LL_ARG(length));

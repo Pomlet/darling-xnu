@@ -28,6 +28,9 @@ long sys_mknodat(int fd, const char* path, int mode, int dev)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	ret = LINUX_SYSCALL(__NR_mknodat, vc.dfd, vc.path, mode, dev_bsd_to_linux(dev));
 

@@ -5,6 +5,7 @@
 #include <darling/emulation/xnu_syscall/bsd/impl/fcntl/open.h>
 #include <darling/emulation/common/base.h>
 #include <darling/emulation/conversion/errno.h>
+#include <darling/emulation/conversion/duct_errno.h>
 #include <darling/emulation/conversion/fcntl/open.h>
 #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
 #include <darling/emulation/conversion/common_at.h>
@@ -84,6 +85,17 @@ long sys_openat_common(int fd, const char* filename, int flags, unsigned int mod
 	ret = vchroot_expand(&vc);
 	if (ret < 0) {
 		return errno_linux_to_bsd(ret);
+	}
+
+	// Opening for writing, truncating or creating a file in the read-only system root fails; opening
+	// an existing file there with O_CREAT alone does not, as on a read-only file system.
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0) {
+		bool modifies = (flags & (BSD_O_WRONLY | BSD_O_RDWR)) || (flags & BSD_O_TRUNC);
+		bool creates = (flags & BSD_O_CREAT) && LINUX_SYSCALL(__NR_faccessat, vc.dfd, vc.path, 0 /* F_OK */, 0) == -LINUX_ENOENT;
+
+		if (modifies || creates)
+			return errno_linux_to_bsd(ret);
 	}
 
 	// /dev/bpfN has no Linux counterpart; it is emulated on packet sockets.

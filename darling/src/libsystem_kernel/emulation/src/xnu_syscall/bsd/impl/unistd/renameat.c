@@ -34,7 +34,13 @@ long sys_renameatx_np(int oldfd, const char* oldpath, int newfd, const char* new
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 	ret = vchroot_expand(&vc2);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc2);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
 

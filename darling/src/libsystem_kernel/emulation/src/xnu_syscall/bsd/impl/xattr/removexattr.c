@@ -22,6 +22,10 @@ long sys_removexattr(const char* path, const char* name, int options)
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
 
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
+
 	ret = xattr_name_to_linux(name, linux_name);
 	if (ret < 0)
 		return ret;

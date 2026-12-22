@@ -18,6 +18,9 @@ long sys_chmod_extended(const char* path, int uid, int gid, int mode, void* xsec
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	#if defined(__NR_chmod)
 		ret = LINUX_SYSCALL(__NR_chmod, vc.path, mode);

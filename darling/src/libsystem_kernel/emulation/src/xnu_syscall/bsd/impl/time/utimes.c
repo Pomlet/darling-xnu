@@ -22,6 +22,9 @@ long sys_utimes(const char* path, struct bsd_timeval* tv)
 	ret = vchroot_expand(&vc);
 	if (ret < 0)
 		return errno_linux_to_bsd(ret);
+	ret = vchroot_expand_writable(&vc);
+	if (ret < 0)
+		return errno_linux_to_bsd(ret);
 
 	// utimensat on every architecture (arm64 has no utimes syscall), with
 	// the microseconds converted to nanoseconds.

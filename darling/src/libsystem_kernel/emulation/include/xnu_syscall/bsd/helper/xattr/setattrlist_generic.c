@@ -66,6 +66,10 @@ struct xnu_attrlist* alist, void *attributeBuffer, __SIZE_TYPE__ bufferSize, uns
 	
 	if (rv < 0)
 		return rv;
+
+	rv = vchroot_expand_writable(&vc);
+	if (rv < 0)
+		return errno_linux_to_bsd(rv);
 #endif
 
 	if (alist->bitmapcount < ATTR_BIT_MAP_COUNT)
