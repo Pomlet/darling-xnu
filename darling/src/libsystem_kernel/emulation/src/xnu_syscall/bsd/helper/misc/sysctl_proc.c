@@ -192,10 +192,18 @@ int _sysctl_proc(int what, int flag, struct kinfo_proc* out, unsigned long* bufl
 		ret = sys_getdirentries(fd, (char*) dents, sizeof(dents), &basep);
 	}
 
-	if (out == NULL || *buflen < nproc*sizeof(struct kinfo_proc))
+	if (out == NULL)
+	{
+		// sysctl(3): for data that changes often, the size query rounds up so that a call made shortly
+		// afterwards still fits. Callers such as ps(1) size their buffer once and retry with that size,
+		// so processes started in between (its own pipeline) must not make every retry fail.
+		*buflen = (nproc + nproc / 4 + 8) * sizeof(struct kinfo_proc);
+		ret = 0;
+	}
+	else if (*buflen < nproc*sizeof(struct kinfo_proc))
 	{
 		*buflen = nproc*sizeof(struct kinfo_proc);
-		ret = out ? -ENOMEM : 0;
+		ret = -ENOMEM;
 	}
 	else
 	{
